@@ -1,5 +1,4 @@
 use embassy_executor::Spawner;
-use embassy_futures::join::join;
 use embassy_time::Timer;
 use esp_idf_svc::hal::gpio::PinDriver;
 use esp_idf_svc::hal::gpio::{self, OutputPin};
@@ -10,16 +9,10 @@ use esp_idf_svc::hal::ledc::{config::TimerConfig, LedcDriver, LedcTimerDriver};
 use esp_idf_svc::hal::units::Hertz;
 
 mod wifi_connection;
-
-pub struct Joint {
-    name: &'static str,
-    min_angle: f32,
-    max_angle: f32,
-    ledc_driver: LedcDriver<'static>,
-}
+mod articulated_arm;
 
 fn init() {
-    let link_patches = esp_idf_svc::sys::link_patches();
+    let _ = esp_idf_svc::sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
 }
 
@@ -63,100 +56,35 @@ async fn main(spawner: Spawner) {
     let elbow_ledc_driver =
         LedcDriver::new(elbow_ledc_channel, &ledc_timer_driver, elbow_pin).unwrap();
 
-    let claw_joint = Box::leak(Box::new(Joint {
+    let claw_joint = Box::leak(Box::new(articulated_arm::Joint {
         name: "claw",
         min_angle: -30.0, // open
         max_angle: 90.0, // closed
         ledc_driver: claw_ledc_driver,
     }));
-    let base_joint = Box::leak(Box::new(Joint {
+    let base_joint = Box::leak(Box::new(articulated_arm::Joint {
         name: "base",
         min_angle: -90.0, // right
         max_angle: 90.0, // left
         ledc_driver: base_ledc_driver,
     }));
-    let shoulder_joint = Box::leak(Box::new(Joint {
+    let shoulder_joint = Box::leak(Box::new(articulated_arm::Joint {
         name: "shoulder",
         min_angle: -30.0, // up/retracted
         max_angle: 90.0, // down/extended
         ledc_driver: shoulder_ledc_driver,
     }));
-    let elbow_joint = Box::leak(Box::new(Joint {
+    let elbow_joint = Box::leak(Box::new(articulated_arm::Joint {
         name: "elbow",
         min_angle: -10.0, // down
         max_angle: 90.0, // up
         ledc_driver: elbow_ledc_driver,
     }));
 
-    loop {
-        // open_claw(claw_joint);
-        // Timer::after_millis(500).await;
-        // move_base_right(base_joint);
-        // Timer::after_millis(1000).await;
-        // close_claw(claw_joint);
-        // Timer::after_millis(500).await;
-        // move_base_left(base_joint);
-        // Timer::after_millis(1000).await;
-        
-        move_to_ground_plane(shoulder_joint, elbow_joint).await;
-        Timer::after_millis(40).await;
-    }
+    spawner.spawn(articulated_arm::robot_arm_pick_up(shoulder_joint, elbow_joint, claw_joint, base_joint)).unwrap();
     std::mem::forget(_wifi);
 }
 
-async fn move_to_very_low_plane(shoulder_joint: &mut Joint, elbow_joint: &mut Joint) {
-    move_joint_to_angle(elbow_joint, elbow_joint.min_angle);
-    move_joint_to_angle(shoulder_joint, shoulder_joint.max_angle);
-}
-
-async fn move_to_ground_plane(shoulder_joint: &mut Joint, elbow_joint: &mut Joint) {
-    move_joint_to_angle(elbow_joint, elbow_joint.min_angle + 45.0);
-    move_joint_to_angle(shoulder_joint, shoulder_joint.max_angle - 35.0);
-}
-
-async fn move_to_high_plane(shoulder_joint: &mut Joint, elbow_joint: &mut Joint) {
-    move_joint_to_angle(elbow_joint, elbow_joint.max_angle);
-    move_joint_to_angle(shoulder_joint, shoulder_joint.min_angle);
-
-}
-
-fn open_claw(claw_joint: &mut Joint) {
-    move_joint_to_angle(claw_joint, claw_joint.min_angle);
-}
-
-fn close_claw(claw_joint: &mut Joint) {
-    move_joint_to_angle(claw_joint, claw_joint.max_angle);
-}
-
-fn move_base_right(base_joint: &mut Joint) {
-    move_joint_to_angle(base_joint, base_joint.min_angle);
-}
-
-fn move_base_left(base_joint: &mut Joint) {
-    move_joint_to_angle(base_joint, base_joint.max_angle);
-}
-
-fn move_base_middle(base_joint: &mut Joint) {
-    move_joint_to_angle(base_joint, base_joint.max_angle+base_joint.min_angle/2.0);
-}
-
-fn move_joint_to_angle(
-    joint: &mut Joint,
-    angle_to_move: f32,
-) {
-    log::info!("Setting {} to {angle_to_move} degrees", joint.name);
-    joint.ledc_driver.set_duty(angle_to_duty(angle_to_move)).unwrap();
-}
-
-fn angle_to_duty(angle: f32) -> u32 {
-    let min_duty = 128_f32;
-    let max_duty = 512_f32;
-    let min_angle = -90_f32;
-    let max_angle = 90_f32;
-
-    ((angle - min_angle) * (max_duty - min_duty) / (max_angle - min_angle) + min_duty).round()
-        as u32
-}
 
 #[embassy_executor::task(pool_size = 2)]
 async fn blink_task(mut pin: PinDriver<'static, gpio::AnyOutputPin, gpio::Output>) {
