@@ -25,6 +25,9 @@ pub async fn robot_arm_pick_up(shoulder_joint: &'static mut Joint, elbow_joint: 
         move_to_high_plane(shoulder_joint, elbow_joint).await;
         move_base_left(base_joint);
         move_to_ground_plane(shoulder_joint, elbow_joint).await;
+
+        // open_claw_and_move_base_right_at_the_same_time(claw_joint, base_joint).await;
+        // close_claw_and_move_base_left_at_the_same_time(claw_joint, base_joint).await;
     }
 }
 
@@ -65,6 +68,18 @@ fn move_base_left(base_joint: &mut Joint) {
 
 fn move_base_middle(base_joint: &mut Joint) {
     move_joint_to_angle_slowly(base_joint, base_joint.max_angle+base_joint.min_angle/2.0, true);
+}
+
+async fn open_claw_and_move_base_right_at_the_same_time(claw_joint: &mut Joint, base_joint: &mut Joint) {
+    move_joint_to_angle_slowly(claw_joint, claw_joint.min_angle, false);
+    move_joint_to_angle_slowly(base_joint, base_joint.min_angle, false);
+    Timer::after_millis(600).await;
+}
+
+async fn close_claw_and_move_base_left_at_the_same_time(claw_joint: &mut Joint, base_joint: &mut Joint) {
+    move_joint_to_angle_slowly(claw_joint, claw_joint.max_angle, false);
+    move_joint_to_angle_slowly(base_joint, base_joint.max_angle, false);
+    Timer::after_millis(600).await;
 }
 
 fn move_joint_to_angle(
