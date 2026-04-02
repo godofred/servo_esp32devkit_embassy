@@ -18,7 +18,7 @@ pub struct Config {
     wifi_dhcp_hostname: &'static str,
 }
 
-pub async fn async_connect_wifi<'d>(modem: Modem) -> Result<AsyncWifi<wifi::EspWifi<'d>>, EspError> {
+pub async fn async_connect_wifi<'d>(modem: Modem<'d>) -> Result<AsyncWifi<wifi::EspWifi<'d>>, EspError> {
     let wifi_config = CONFIG;
     let event_loop = EspSystemEventLoop::take().unwrap();
     let nvs = EspDefaultNvsPartition::take().unwrap();
@@ -72,7 +72,7 @@ pub async fn async_connect_wifi<'d>(modem: Modem) -> Result<AsyncWifi<wifi::EspW
     Ok(async_wifi)
 }
 
-pub fn sync_connect_wifi<'d>(modem: Modem) -> Result<wifi::EspWifi<'d>, EspError> {
+pub fn sync_connect_wifi<'d>(modem: Modem<'d>) -> Result<wifi::EspWifi<'d>, EspError> {
     let wifi_config = CONFIG;
     let event_loop = EspSystemEventLoop::take().unwrap();
     let nvs = EspDefaultNvsPartition::take().unwrap();

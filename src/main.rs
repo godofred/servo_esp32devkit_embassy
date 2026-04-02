@@ -1,11 +1,9 @@
 use embassy_executor::Spawner;
 use embassy_time::Timer;
 use esp_idf_svc::hal::gpio::PinDriver;
-use esp_idf_svc::hal::gpio::{self, OutputPin};
-use esp_idf_svc::hal::peripherals;
+use esp_idf_svc::hal::{gpio::{self}, peripherals};
 
-use esp_idf_svc::hal::ledc::Resolution;
-use esp_idf_svc::hal::ledc::{config::TimerConfig, LedcDriver, LedcTimerDriver};
+use esp_idf_svc::hal::ledc::{LedcDriver, LedcTimerDriver, Resolution, config::TimerConfig};
 use esp_idf_svc::hal::units::Hertz;
 
 mod wifi_connection;
@@ -24,7 +22,7 @@ async fn main(spawner: Spawner) {
 
     log::info!("Hello, world!");
 
-    let led_gpio = peripherals.pins.gpio2.downgrade_output();
+    let led_gpio = peripherals.pins.gpio2.degrade_output();
     let led_pin = gpio::PinDriver::output(led_gpio).unwrap();
     spawner.spawn(blink_task(led_pin)).unwrap();
 
@@ -42,10 +40,10 @@ async fn main(spawner: Spawner) {
     let shoulder_ledc_channel = peripherals.ledc.channel2;
     let elbow_ledc_channel = peripherals.ledc.channel3;
 
-    let claw_pin = peripherals.pins.gpio26.downgrade_output(); // blue cable
-    let base_pin = peripherals.pins.gpio32.downgrade_output(); // purple cable
-    let shoulder_pin = peripherals.pins.gpio33.downgrade_output(); // green cable
-    let elbow_pin = peripherals.pins.gpio25.downgrade_output(); // yellow cable
+    let claw_pin = peripherals.pins.gpio26.degrade_output(); // blue cable
+    let base_pin = peripherals.pins.gpio32.degrade_output(); // purple cable
+    let shoulder_pin = peripherals.pins.gpio33.degrade_output(); // green cable
+    let elbow_pin = peripherals.pins.gpio25.degrade_output(); // yellow cable
 
     let claw_ledc_driver =
         LedcDriver::new(claw_ledc_channel, &ledc_timer_driver, claw_pin).unwrap();
@@ -87,7 +85,7 @@ async fn main(spawner: Spawner) {
 
 
 #[embassy_executor::task(pool_size = 2)]
-async fn blink_task(mut pin: PinDriver<'static, gpio::AnyOutputPin, gpio::Output>) {
+async fn blink_task(mut pin: PinDriver<'static, gpio::Output>) {
     log::info!("Starting blink task on GPIO {}!", pin.pin());
     loop {
         pin.set_high().unwrap();
